@@ -1,10 +1,13 @@
 package com.example.lab.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.lab.data.local.FileStorageManager
 import com.example.lab.data.local.entity.GpsGoogleEntity
 import com.example.lab.data.local.entity.GpsSensorsEntity
 import com.example.lab.data.repository.GpsRepository
+import com.example.lab.data.repository.MediaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -47,4 +50,12 @@ class GpsViewModel(private val gpsRepository: GpsRepository) : ViewModel() {
     }
         .flowOn(Dispatchers.Default)   // Envía el cálculo pesado fuera del hilo de la UI
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    class Factory(
+        private val gpsRepository: GpsRepository,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            GpsViewModel(gpsRepository) as T
+    }
 }

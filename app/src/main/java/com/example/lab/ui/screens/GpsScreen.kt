@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.lab.DemoDataApp
 import com.example.lab.data.local.entity.GpsGoogleEntity
 import com.example.lab.data.local.entity.GpsSensorsEntity
 import com.example.lab.ui.viewmodel.ComparativeGpsRecord
@@ -29,8 +31,12 @@ import java.util.*
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun GpsScreen(viewModel: GpsViewModel) {
+fun GpsScreen() {
     val context = LocalContext.current
+    val app = context.applicationContext as DemoDataApp
+    val vm: GpsViewModel = viewModel(
+        factory = GpsViewModel.Factory(app.gpsRepository)
+    )
 
     // Lista de permisos requeridos por el laboratorio
     val permisos = buildList {
@@ -46,9 +52,9 @@ fun GpsScreen(viewModel: GpsViewModel) {
     var capturando by remember { mutableStateOf(false) }
 
     // Recolectamos los datos reactivos del ViewModel
-    val googlePoints  by viewModel.googlePoints.collectAsStateWithLifecycle()
-    val sensorsPoints by viewModel.sensorsPoints.collectAsStateWithLifecycle()
-    val history       by viewModel.comparativeHistory.collectAsStateWithLifecycle()
+    val googlePoints  by vm.googlePoints.collectAsStateWithLifecycle()
+    val sensorsPoints by vm.sensorsPoints.collectAsStateWithLifecycle()
+    val history       by vm.comparativeHistory.collectAsStateWithLifecycle()
 
     val dateFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
