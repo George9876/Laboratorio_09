@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.lab.DemoDataApp
+import androidx.navigation.compose.navigation
 import com.example.lab.ui.screens.*
 import com.example.lab.ui.viewmodel.SessionViewModel
 import com.example.lab.ui.viewmodel.GpsViewModel
@@ -31,13 +32,55 @@ fun Navigation() {
         factory = SessionViewModel.Factory(app.sessionManager)
     )
 
+    val rootNavController = rememberNavController()
     val isLoggedIn by sessionVm.isLoggedIn.collectAsStateWithLifecycle()
 
-    if (isLoggedIn) {
-        MainScaffold(sessionVm)
-    } else {
-        LoginScreen(onSubmit = sessionVm::login)
+    // Navega reactivamente cada vez que isLoggedIn cambia
+    LaunchedEffect(isLoggedIn) {
+        if (isLoggedIn) {
+            rootNavController.navigate("main") {
+                popUpTo("auth") { inclusive = true }
+            }
+        } else {
+            rootNavController.navigate("auth") {
+                popUpTo(0) { inclusive = true }
+            }
+        }
     }
+
+    NavHost(
+        navController    = rootNavController,
+        startDestination = if (isLoggedIn) "main" else "auth"
+    ) {
+        // ── Grafo de Autenticación ──
+        navigation(startDestination = "login", route = "auth") {
+            composable("login") {
+                LoginScreen(
+                    onSubmit           = sessionVm::login,
+                    onRegisterNavigate = { rootNavController.navigate("register") }
+                )
+            }
+            composable("register") {
+                RegisterScreen(
+                    onBack   = { rootNavController.popBackStack() },
+                    onSubmit = { email, pass, onResult ->
+                        sessionVm.register(email, pass) { success ->
+                            onResult(success)
+                            if (success) rootNavController.popBackStack()
+                        }
+                    }
+                )
+            }
+        }
+
+        // ── Pantalla Principal ──
+        composable("main") {
+            MainScaffold(sessionVm)
+        }
+    }
+
+
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,12 +104,10 @@ private fun MainScaffold(sessionVm: SessionViewModel) {
         bottomBar = {
             NavigationBar {
                 val tabs = listOf(
-                    "gps"     to (Icons.Default.LocationOn   to "GNSS"),
-                    "media"   to (Icons.Default.CameraAlt    to "Multimedia"),
-                    "audio"   to (Icons.Default.Mic          to "Audio"),
-                    "sync"    to (Icons.Default.CloudSync    to "Sync"),
-                    "notif"   to (Icons.Default.Notifications to "Notif"),
-                    "profile" to (Icons.Default.Person       to "Perfil")
+                    "gps"     to (Icons.Default.LocationOn to "GNSS"),
+                    "media"   to (Icons.Default.CameraAlt  to "Media"),
+                    "audio"   to (Icons.Default.Mic        to "Audio"),
+                    "profile" to (Icons.Default.Person     to "Perfil")
                 )
                 tabs.forEachIndexed { idx, (route, iconLabel) ->
                     val (icon, label) = iconLabel
@@ -88,8 +129,6 @@ private fun MainScaffold(sessionVm: SessionViewModel) {
             composable("gps")     { GpsScreen() }
             composable("media")   { MediaScreen() }
             composable("audio")   { AudioScreen() }
-            composable("sync")    { SyncScreen() }
-            composable("notif")   { NotificationsScreen() }
             composable("profile") { ProfileScreen(onLogout = sessionVm::logout, username = username) }
         }
     }
