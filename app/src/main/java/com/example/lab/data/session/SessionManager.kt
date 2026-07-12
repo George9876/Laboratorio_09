@@ -12,6 +12,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+
+// Extensión de Context — solo se crea una vez en todo el proceso
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "fleet_session"
 )
@@ -19,18 +21,23 @@ private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataS
 class SessionManager(private val context: Context) {
 
     private companion object {
-        val KEY_IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
-        val KEY_USERNAME     = stringPreferencesKey("username")
+        val KEY_IS_LOGGED_IN   = booleanPreferencesKey("is_logged_in")
+        val KEY_USERNAME       = stringPreferencesKey("username")
+        val KEY_USER_ID = stringPreferencesKey("user_id")
         val KEY_ACCESS_TOKEN   = stringPreferencesKey("access_token")    // ← nuevo Lab 6
         val KEY_REFRESH_TOKEN  = stringPreferencesKey("refresh_token")   // ← nuevo Lab 6
-        val KEY_DARK_MODE    = booleanPreferencesKey("dark_mode")
+        val KEY_DARK_MODE      = booleanPreferencesKey("dark_mode")
     }
 
+    /** Flow reactivo del estado de sesión. La UI lo observa con collectAsState. */
     val isLoggedIn: Flow<Boolean> = context.sessionDataStore.data
         .map { prefs -> prefs[KEY_IS_LOGGED_IN] ?: false }
 
     val currentUsername: Flow<String?> = context.sessionDataStore.data
         .map { prefs -> prefs[KEY_USERNAME] }
+
+    val userId: Flow<String?> = context.sessionDataStore.data
+        .map { prefs -> prefs[KEY_USER_ID] }
 
     val accessToken: Flow<String?> = context.sessionDataStore.data    // ← nuevo Lab 6
         .map { prefs -> prefs[KEY_ACCESS_TOKEN] }
@@ -49,16 +56,18 @@ class SessionManager(private val context: Context) {
         ) ?: "unknown_device"
     }
 
-
-    suspend fun login(username: String, access: String, refresh: String) {
+    // Firma actualizada: ahora persiste los tokens junto al username
+    suspend fun login(username: String, access: String, refresh: String, userId: String? = null) {
         context.sessionDataStore.edit { prefs ->
             prefs[KEY_IS_LOGGED_IN]  = true
             prefs[KEY_USERNAME]      = username
             prefs[KEY_ACCESS_TOKEN]  = access
             prefs[KEY_REFRESH_TOKEN] = refresh
+            if (userId != null) prefs[KEY_USER_ID] = userId
         }
     }
 
+    // Renueva solo los tokens sin tocar el resto de la sesión
     suspend fun updateTokens(access: String, refresh: String) {
         context.sessionDataStore.edit { prefs ->
             prefs[KEY_ACCESS_TOKEN]  = access

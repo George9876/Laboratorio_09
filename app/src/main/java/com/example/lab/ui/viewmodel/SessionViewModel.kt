@@ -32,6 +32,12 @@ class SessionViewModel(
         initialValue = null
     )
 
+    val userId = sessionManager.userId.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = null
+    )
+
     val isDarkMode = sessionManager.isDarkMode.stateIn(
         scope        = viewModelScope,
         started      = SharingStarted.Eagerly,
@@ -44,14 +50,24 @@ class SessionViewModel(
                 val response = RetrofitClient.apiService.login(
                     projectSlug = NetworkConstants.PROJECT_SLUG,
                     request     = LoginRequest(
-                        email = email,
+                        email    = email,
                         password = password,
                         deviceId = sessionManager.getDeviceId()
                     )
                 )
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
-                    sessionManager.login(email, body.accessToken, body.refreshToken)
+                    // Recuperamos el user_id de /me
+                    var finalUserId: String? = null
+                    val meResponse = RetrofitClient.apiService.me(
+                        NetworkConstants.PROJECT_SLUG,
+                        "Bearer ${body.accessToken}"
+                    )
+                    if (meResponse.isSuccessful) {
+                        finalUserId = meResponse.body()?.user?.userId
+                    }
+
+                    sessionManager.login(email, body.accessToken, body.refreshToken, finalUserId)
                     onResult(true)
                 } else {
                     onResult(false)
@@ -61,7 +77,6 @@ class SessionViewModel(
             }
         }
     }
-
 
     fun register(email: String, password: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
@@ -77,20 +92,34 @@ class SessionViewModel(
         }
     }
 
-
     fun loginWithGoogle(googleToken: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             try {
                 val response = RetrofitClient.apiService.loginWithGoogle(
                     projectSlug = NetworkConstants.PROJECT_SLUG,
                     request     = GoogleLoginRequest(
-                        token = googleToken,
+                        token    = googleToken,
                         deviceId = sessionManager.getDeviceId()
                     )
                 )
                 if (response.isSuccessful && response.body() != null) {
                     val body = response.body()!!
-                    sessionManager.login("Google User", body.accessToken, body.refreshToken)
+                    // Recuperamos el user_id y el email de /me
+                    var finalUserId: String? = null
+                    var finalEmail: String? = "Google User" // Valor por defecto
+
+                    val meResponse = RetrofitClient.apiService.me(
+                        NetworkConstants.PROJECT_SLUG,
+                        "Bearer ${body.accessToken}"
+                    )
+
+                    if (meResponse.isSuccessful) {
+                        val userData = meResponse.body()?.user
+                        finalUserId = userData?.userId
+                        finalEmail = userData?.email ?: "Google User"
+                    }
+
+                    sessionManager.login(finalEmail ?: "Google User", body.accessToken, body.refreshToken, finalUserId)
                     onResult(true)
                 } else {
                     onResult(false)
@@ -110,7 +139,7 @@ class SessionViewModel(
                         projectSlug = NetworkConstants.PROJECT_SLUG,
                         request     = RefreshTokenRequest(
                             refreshToken = currentRefresh,
-                            deviceId = sessionManager.getDeviceId()
+                            deviceId     = sessionManager.getDeviceId()
                         )
                     )
                     if (response.isSuccessful && response.body() != null) {
@@ -126,7 +155,6 @@ class SessionViewModel(
             }
         }
     }
-
 
     fun setDarkMode(enabled: Boolean) {
         viewModelScope.launch { sessionManager.setDarkMode(enabled) }

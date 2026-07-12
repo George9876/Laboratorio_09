@@ -10,6 +10,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 object RetrofitClient {
     private val json = Json {
         ignoreUnknownKeys = true
+        encodeDefaults = true
         coerceInputValues  = true
     }
 
